@@ -208,7 +208,10 @@ knit_print.semtabler <- function(x, options = NULL, ...) {
         meta <- c(meta, list(rmarkdown::latex_dependency("graphicx")))
       }
     }
-    return(knitr::asis_output(paste0("\n", tex, "\n"), meta = meta))
+    # a raw LaTeX block: pandoc passes it through untouched. Bare LaTeX is
+    # parsed as Markdown, and lines outside an environment (the size guard's
+    # \sbox0{% ... }%) would print their braces and percent signs.
+    return(knitr::asis_output(paste0("\n```{=latex}\n", tex, "\n```\n"), meta = meta))
   }
   if (knitr::is_html_output() || to %in% c("html", "html4", "html5", "revealjs", "slidy")) {
     return(knitr::asis_output(paste0("\n```{=html}\n", as_html(x), "\n```\n")))

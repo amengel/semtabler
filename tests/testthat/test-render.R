@@ -78,6 +78,7 @@ test_that("knit_print picks the right format", {
   on.exit(knitr::opts_knit$set(rmarkdown.pandoc.to = NULL), add = TRUE)
   out2 <- knitr::knit_print(tab)
   expect_match(out2, "\\toprule", fixed = TRUE)
+  expect_match(out2, "```{=latex}", fixed = TRUE)     # raw block, not parsed as Markdown
   knitr::opts_knit$set(rmarkdown.pandoc.to = "gfm")
   out3 <- knitr::knit_print(tab)
   expect_match(out3, "| :--", fixed = TRUE)
