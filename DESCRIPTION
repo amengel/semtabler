@@ -1,0 +1,43 @@
+Package: semtabler
+Type: Package
+Title: Publication-Ready Tables for Structural Equation Models
+Version: 0.1.0
+Authors@R:
+    person("Drew", "Engelhardt", email = "andrew.engelhardt@stonybrook.edu",
+           role = c("aut", "cre"))
+Description: Builds publication-ready tables from confirmatory factor analysis
+    ('CFA') and structural equation models ('SEM') estimated with 'lavaan' or in Mplus with 'MplusAutomation'.
+    Several models and groups can be placed side by side, with parameter
+    estimates grouped by type (e.g., loadings, variances, covariances) and a block of fit indices underneath. A second
+    function builds fit-comparison tables with chi-square difference tests,
+    for example to facilitate measurement invariance tests. A third summarizes 'Mplus'
+    Monte Carlo simulation studies (bias, coverage, power) across
+    conditions and models. Multi-group models and models
+    with ordered-categorical indicators are supported, as are 'Mplus'
+    mixture (latent class) models, with robust (scaled)
+    statistics chosen automatically. Tables render to 'HTML', 'LaTeX',
+    'Markdown', and 'Word', and print themselves in 'R Markdown' and 'Quarto'
+    documents. The design is inspired by the archived 'semTable' package by
+    Paul E. Johnson and Benjamin Kite; no code from that package is reused.
+License: GPL (>= 2)
+URL: https://github.com/amengel/semtabler
+BugReports: https://github.com/amengel/semtabler/issues
+Depends: R (>= 4.1.0)
+Imports:
+    lavaan (>= 0.6-12),
+    utils,
+    tools,
+    stats,
+    tibble
+Suggests:
+    flextable,
+    officer,
+    knitr,
+    rmarkdown,
+    testthat (>= 3.0.0),
+    withr
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.1

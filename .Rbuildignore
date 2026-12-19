@@ -1,0 +1,9 @@
+^\.github$
+^README\.Rmd$
+^.*\.Rproj$
+^\.Rproj\.user$
+^inst/examples/.*_files$
+^inst/examples/.*\.(html|pdf|docx)$
+^data-raw$
+^ROADMAP\.md$
+^\.gitignore$

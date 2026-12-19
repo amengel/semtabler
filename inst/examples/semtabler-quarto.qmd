@@ -1,0 +1,44 @@
+---
+title: "semtabler in Quarto"
+format:
+  html: default
+  pdf:
+    include-in-header:
+      text: |
+        \usepackage{booktabs}
+        \usepackage{longtable}
+  docx: default
+execute:
+  warning: false
+---
+
+Render with `quarto render semtabler-quarto.qmd` to get HTML, PDF and Word versions. Each table chunk renders itself in the right format.
+
+```{r}
+library(lavaan)
+library(semtabler)
+
+HS <- "visual  =~ x1 + x2 + x3
+       textual =~ x4 + x5 + x6
+       speed   =~ x7 + x8 + x9"
+configural <- cfa(HS, data = HolzingerSwineford1939, group = "school")
+metric <- cfa(HS, data = HolzingerSwineford1939, group = "school",
+              group.equal = "loadings")
+scalar <- cfa(HS, data = HolzingerSwineford1939, group = "school",
+              group.equal = c("loadings", "intercepts"))
+```
+
+```{r}
+#| label: tbl-loadings
+#| tbl-cap: "Loadings by school, configural and metric models"
+semtable(Configural = configural, Metric = metric,
+         params = c("loadings", "latent_covariances"))
+```
+
+```{r}
+#| label: tbl-invariance
+#| tbl-cap: "Measurement invariance across schools"
+compare_fit(Configural = configural, Metric = metric, Scalar = scalar)
+```
+
+See @tbl-loadings and @tbl-invariance.

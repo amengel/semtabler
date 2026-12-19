@@ -1,0 +1,16 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+.DS_Store
+*.Rcheck/
+semtabler_*.tar.gz
+inst/doc
+doc
+Meta
+vignettes/*.html
+vignettes/*.pdf
+inst/examples/*.html
+inst/examples/*.pdf
+inst/examples/*.docx
+inst/examples/*_files/

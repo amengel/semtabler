@@ -1,0 +1,297 @@
+---
+title: "Mplus tables with MplusAutomation and semtabler"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Mplus tables with MplusAutomation and semtabler}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+semtabler builds publication tables from Mplus output once it has been read
+into R with [MplusAutomation](https://github.com/michaelhallquist/MplusAutomation).
+The workflow can run:
+
+1. Read `.out` files with `MplusAutomation::readModels()`.
+2. Pass the result to `semtable()`, `compare_fit()` or `sim_semtable()`.
+
+MplusAutomation is needed only for step 1, and Mplus is not strictly needed at all because `readModels()` reads existing output files. A model run from the R
+console with `mplusModeler(..., run = 1L)` can be passed as is.
+
+## The example output
+
+This vignette uses output from the examples in the *Mplus User's Guide*. The
+objects were made with `readModels()` and exist in semtabler. With your own files you would write:
+
+```{r, eval = FALSE}
+library(MplusAutomation)
+ug <- "/Applications/Mplus/Examples/usersguide/outputs"   # macOS default
+ex <- list(
+  ex3.16 = readModels(file.path(ug, "ex3.16.out")),
+  ex5.14 = readModels(file.path(ug, "ex5.14.out")),
+  ex5.16 = readModels(file.path(ug, "ex5.16.out")),
+  ex5.17 = readModels(file.path(ug, "ex5.17.out")),
+  ex7.6  = readModels(file.path(ug, "ex7.6.out")),
+  ex7.9  = readModels(file.path(ug, "ex7.9.out")),
+  ex12.1 = readModels(file.path(ug, "ex12.1.out"))
+)
+```
+
+Or we can load saved copies:
+
+```{r}
+library(semtabler)
+ex <- readRDS(system.file("extdata", "mplus_examples.rds", package = "semtabler"))
+names(ex)
+```
+
+## Multiple-group CFA
+
+Example 5.14 is a two-group MIMIC model with continuous indicators. Each
+group gets a column block and information is reported by group and model as appropriate.
+
+```{r}
+semtable(ex$ex5.14,
+         params = c("loadings", "regressions"),
+         labels = c(F1 = "Factor 1", F2 = "Factor 2"),
+         title = "Two-group MIMIC model (Example 5.14)")
+```
+
+## Standardized solutions and confidence intervals
+
+`standardized =` takes the same values as for lavaan and reads the matching
+Mplus solution: `"std.all"` is STDYX, `"std.nox"` is STDY and `"std.lv"` is
+STD, each with the standard errors Mplus printed. Add `STANDARDIZED` (or
+`STDYX`, `STDY`, `STD`) to the OUTPUT command; without it semtabler stops
+with a message saying so. With `OUTPUT: CINTERVAL` (including the bootstrap
+forms), the `"ci"` column shows the intervals Mplus printed at the .90, .95
+or .99 level.
+
+```{r, eval = FALSE}
+semtable(fit, standardized = "std.all")
+semtable(fit, columns = c("est", "ci"))
+```
+
+## Categorical indicators (WLSMV)
+
+Example 5.16 use binary indicators estimated with WLSMV. The output places thresholds in their own section and the note reports the estimator used. You can put the estimate and standard error in one cell to keep the table narrow.
+
+```{r}
+semtable(ex$ex5.16,
+         params = c("loadings", "thresholds"),
+         columns = "est_se")
+```
+
+Grouping models is easy. Example 5.17 fits the same model with the
+Theta parameterization:
+
+```{r}
+semtable(Delta = ex$ex5.16, Theta = ex$ex5.17,
+         params = "loadings", groups = "MALE", fit = c("chisq", "cfi", "rmsea"))
+```
+
+## Indirect effects
+
+Specific indirect effects from `MODEL INDIRECT` go in their own section.
+Each path is written out and the confidence intervals Mplus reports are included. User's Guide example 3.16 asks for bootstrap intervals with
+`CINTERVAL (BOOTSTRAP)`:
+
+```{r}
+semtable(ex$ex3.16, params = c("regressions", "indirect"), fit = NULL)
+```
+
+## Comparing fit
+
+`compare_fit()` gives one row per model. For nested models it adds a
+difference test: plain for ML, Satorra-Bentler scaled for MLR and MLM (from
+the scaling-correction factors Mplus prints), and the Mplus `DIFFTEST` result
+for WLSMV. The Delta and Theta models are not nested, so the function call here just reports fit:
+
+```{r}
+compare_fit(Delta = ex$ex5.16, Theta = ex$ex5.17, nested = FALSE,
+            indices = c("chisq", "cfi", "tli", "rmsea", "srmr"), deltas = NULL)
+```
+
+For a measurement-invariance sequence estimated with WLSMV, run each more
+restricted model in Mplus with `DIFFTEST` and read the folder of model outputs:
+
+```{r, eval = FALSE}
+inv <- readModels("invariance/")   # configural.out, metric.out, scalar.out
+compare_fit(inv)
+```
+
+## Latent class analysis
+
+For mixture models, the latent classes are displayed as column blocks. N is the
+model-estimated class count with its proportion, and the fit block switches
+to log-likelihood, information criteria and entropy. Example 7.6 has
+three-category indicators, so this shows item-response probabilities. Probabilities carry no significance stars, because Mplus tests them only against zero:
+
+```{r}
+semtable(ex$ex7.6, params = "probabilities",
+         title = "Two-class LCA: item-response probabilities (Example 7.6)")
+```
+
+Output shows class-specific means and variances for continuous indicators (example 7.9):
+
+```{r}
+semtable(ex$ex7.9)
+```
+
+To choose the number of classes, read a folder of 1- to k-class runs.
+`compare_fit()` orders them by number of parameters and reports typical
+enumeration statistics, including the VLMR, LMR, and bootstrap LRT p-values if
+TECH11 and TECH14 were requested:
+
+```{r, eval = FALSE}
+lca <- readModels("lca/")          # lca1.out, lca2.out, lca3.out, lca4.out
+compare_fit(lca)
+semtable(lca[["lca3.out"]], params = c("thresholds", "probabilities"))
+```
+
+## Monte Carlo simulations
+
+Monte Carlo output (`MONTECARLO:` or `TYPE = MONTECARLO`) uses
+`sim_semtable()`. Each parameter currently gets its population value, average estimate, relative bias, SD across replications, average SE, SE/SD, MSE, 95% coverage, and proportion significant, followed by mean fit statistics.
+
+```{r}
+sim_semtable(list(`N = 500, MAR` = list(MIMIC = ex$ex12.1)),
+          params = c("loadings", "regressions"),
+          title = "Monte Carlo study of a MIMIC model (UG 12.1)")
+```
+
+To make reporting flexible, you can keep one folder per study condition with one file per model, and read them recursively: folder names become condition labels and file names become model labels.
+
+```{r, eval = FALSE}
+# sims/n250_aligned/m1.out, sims/n250_aligned/m2.out, sims/n500_aligned/m1.out, ...
+sims <- readModels("sims", recursive = TRUE)
+sim_semtable(sims,
+          models = c("m1", "m2"),
+          stats = c("population", "average", "rel_bias", "se_sd", "coverage", "power"),
+          condition_labels = c(n250_aligned = "N = 250, aligned"))
+```
+
+### Improper solutions
+
+With `OUTPUT: TECH9` in Mplus, each replication's warnings are saved, and
+`sim_semtable()` adds an "Improper solutions" row: completed replications whose
+latent or residual covariance matrix is not positive definite (for example,
+a latent correlation above 1 or a negative residual variance). Mplus keeps
+these replications in its averages. If the runs also saved their results
+(`SAVEDATA: RESULTS = m1.res;`), every statistic can be recomputed without
+them:
+
+```{r, eval = FALSE}
+sim_semtable(sims, exclude_improper = TRUE)
+sim_problems(sims[["n250_aligned"]][["m2"]])   # one row per flagged replication
+```
+
+semtabler first checks that the results file reproduces the averages, SDs
+and standard errors Mplus printed, so a mismatched file stops with an error
+instead of giving wrong numbers.
+
+### Population values
+
+Mplus computes bias, MSE and coverage against the values given in the
+analysis `MODEL` command (with `*` or `@`). A parameter given no value there,
+often the intercepts and residual variances, gets an Mplus default starting
+value, which Mplus still prints as its population value. semtabler reads the
+`MODEL` command, marks those values with a dagger, and reports in the note that
+their bias, MSE, and coverage are not interpretable, `sim_params()` and
+`sim_long()` also flag them in the `pop_defined` column. Provide every parameter you evaluate a population value in the analysis model to avoid this.
+
+In an external Monte Carlo study the data come from a separate generating
+run (for example `gen.inp`), and its `MODEL POPULATION` command holds the
+true values; the analysis inputs carry only starting values. With
+`population = "auto"`, semtabler finds that input in each condition's
+folder, so each condition gets its own values, and recomputes bias, MSE
+and coverage from the saved results files:
+
+```{r, eval = FALSE}
+sim_semtable(sims, params = "loadings", population = "auto",
+             stats = c("population", "average", "rel_bias", "coverage"))
+```
+
+Values are matched by name (factor, operator, and variable). A factor named
+differently in the analysis model than in the generating model gets no
+match and keeps the value Mplus printed. `population = "gen.inp"` names the
+file to look for in each folder. A full path uses one file for every
+model.
+
+### Condition labels from folder names
+
+Folder names that encode the design, such as `r80_s00_n1000_low_aligned`,
+can be used to label the table directly. `sim_conditions()` splits each name at the
+underscores and the name can be clear (`r80` is r = .80,
+`n1000` is n = 1000; two-digit codes are read as decimals). Word pieces
+are named by `word_factors` and matched from the right:
+
+```{r}
+sim_conditions(c("r80_s00_n1000_low_aligned", "one_s60_n1000_high_balanced"),
+               word_factors = c("structure", "loading", "keying"),
+               fill = list(structure = "two"))
+```
+
+`sim_semtable(sims, condition_factors = TRUE)` uses the `label` column as
+the condition headings. Pass an edited `sim_conditions()` data frame instead
+of `TRUE` to change some of them.
+
+The same factors can sort and group the simulation conditions. `group_by` puts a heading above each group and drops that factor from the labels. `sort_by` orders the conditions within it, with a leading `-` for descending:
+
+```{r, eval = FALSE}
+sim_semtable(sims, word_factors = c("structure", "loading", "keying"),
+             group_by = "loading", sort_by = c("-s", "n"))
+```
+
+### Other layouts
+
+`layout = "conditions"` turns the table around so models as row blocks and
+conditions as column blocks. `layout = "grid"` shows a single statistic, with
+one block of rows per parameter, the conditions as rows, and the models as
+columns. This can make it easy to compare relative bias or coverage across a design:
+
+```{r, eval = FALSE}
+sim_semtable(sims, layout = "conditions")
+sim_semtable(sims, layout = "grid", stats = "rel_bias", params = "loadings")
+```
+
+`sim_long()` returns the same numbers as a long tibble (one row per
+condition, model, parameter and statistic), ready to pass to ggplot2.
+`what = "fit"` gives mean fit statistics. `sim_params()` returns one
+model's numbers:
+
+```{r, eval = FALSE}
+sim_long(sims, stats = c("rel_bias", "coverage")) |>
+  ggplot2::ggplot(ggplot2::aes(condition, value, colour = model)) +
+  ggplot2::geom_point() +
+  ggplot2::facet_wrap(~ stat, scales = "free_y")
+```
+
+### Wide tables
+
+Simulations can create many columns, so `save_semtable()` and
+`as_latex()` work out the table's width. A table too wide for a portrait page goes on a landscape page (`pdflscape` in LaTeX, a landscape section in Word), and one
+too wide for that is split into parts, by whole model, with the header
+repeated and "(continued)" in the title. Use `landscape = FALSE`,
+`split = FALSE` or `split = 2` (models per section) to choose by hand, or
+`split_semtable()` to get the parts as tables.
+
+## Exporting
+
+Every table prints itself in R Markdown and Quarto, and `save_semtable()`
+writes HTML, LaTeX, Markdown, Word or CSV, chosen by the file extension:
+
+```{r, eval = FALSE}
+tab <- semtable(ex$ex5.16, params = c("loadings", "thresholds"))
+save_semtable(tab, "table2.docx")
+save_semtable(tab, "table2.tex")
+```
+
+## Not yet supported
+
+Two-level (`TYPE = TWOLEVEL`) and Bayesian (`ESTIMATOR = BAYES`) output stop
+with a message saying so. See the package's
+[ROADMAP](https://github.com/amengel/semtabler/blob/main/ROADMAP.md).

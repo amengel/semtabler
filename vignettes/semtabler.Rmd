@@ -1,0 +1,180 @@
+---
+title: "Publication tables for lavaan models with semtabler"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Publication tables for lavaan models with semtabler}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", warning = FALSE)
+```
+
+semtabler turns 'lavaan' model output into manuscript-ready tablest.
+It has two main functions:
+
+* `semtable()` puts one or more models (and the groups of a multi-group model)
+  in columns, with parameters organized by type and a block of fit indices.
+* `compare_fit()` compares the fit of several models, with chi-square
+  difference tests, suitable for measurement-invariance sequences or other comparisons.
+
+Both functions return a table object that prints in the console, renders by itself in R Markdown and Quarto (HTML, PDF and Word), and can be saved with
+`save_semtable()`.
+
+```{r}
+library(lavaan)
+library(semtabler)
+
+HS <- "visual  =~ x1 + x2 + x3
+       textual =~ x4 + x5 + x6
+       speed   =~ x7 + x8 + x9"
+```
+
+## One model
+
+```{r}
+fit <- cfa(HS, data = HolzingerSwineford1939)
+semtable(fit, title = "Three-factor model of mental ability")
+```
+
+Choose parameter types with `params` (see `?param_types`), statistics with
+`columns`, and relabel variables with `labels`:
+
+```{r}
+semtable(fit,
+         params = c("loadings", "latent_covariances"),
+         columns = c("est", "se", "std"),
+         labels = c(visual = "Visual", textual = "Textual", speed = "Speed",
+                    x1 = "Visual perception", x2 = "Cubes", x3 = "Lozenges"))
+```
+
+Table notes report estimation problems: a model that did not converge, or one
+with a negative variance estimate, says so. `include_warnings = FALSE` turns this off.
+
+## Multi-group models
+
+Each group gets its own column block. Fit indices span the groups.
+
+```{r}
+configural <- cfa(HS, data = HolzingerSwineford1939, group = "school")
+metric <- cfa(HS, data = HolzingerSwineford1939, group = "school",
+              group.equal = "loadings")
+scalar <- cfa(HS, data = HolzingerSwineford1939, group = "school",
+              group.equal = c("loadings", "intercepts"))
+
+semtable(Configural = configural, Metric = metric,
+         params = c("loadings", "latent_covariances"))
+```
+
+You can show a subset of groups with `groups = "Pasteur"`, and put the estimate and
+standard error in one cell with `columns = "est_se"`.
+
+## Comparing fit: measurement invariance
+
+```{r}
+compare_fit(Configural = configural, Metric = metric, Scalar = scalar,
+            title = "Measurement invariance across schools")
+```
+
+Function orders models by degrees of freedom and each is tested against the one
+above it using `lavaan::lavTestLRT()`.
+
+## Ordered-categorical indicators
+
+Lavaan uses `WLSMV` by default when ordered indicators are entered. semtabler shows item thresholds and reports the scaled chi-square and robust CFI, TLI and RMSEA,
+indicating this in the table note. As illustration, here nine indicators are cut into three ordered categories:
+
+```{r}
+d <- HolzingerSwineford1939
+for (v in paste0("x", 1:9)) {
+  d[[v]] <- cut(d[[v]], quantile(d[[v]], c(0, 1/3, 2/3, 1)),
+                include.lowest = TRUE, labels = FALSE)
+}
+ord <- paste0("x", 1:9)
+cat_config <- cfa(HS, data = d, ordered = ord, group = "school")
+cat_thresh <- cfa(HS, data = d, ordered = ord, group = "school",
+                  group.equal = c("loadings", "thresholds"))
+
+semtable(cat_config, params = c("loadings", "thresholds"),
+         columns = "est_se", standardized = "std.all")
+
+compare_fit(Configural = cat_config,
+            `Equal loadings and thresholds` = cat_thresh)
+```
+
+## Indirect effects (mediation)
+
+A defined parameter (`:=`) that multiplies labeled regression paths along a
+chain is an indirect effect. semtabler creates a section just for these,
+writes out each path included, and adds a confidence-interval column. Other
+defined parameters, such as a total effect, stay under "Defined
+parameters":
+
+```{r}
+med <- "
+  visual  =~ x1 + x2 + x3
+  textual =~ x4 + x5 + x6
+  speed   =~ x7 + x8 + x9
+  textual ~ a*visual
+  speed   ~ b*textual + c*visual
+  ab    := a*b
+  total := c + a*b"
+med_fit <- sem(med, data = HolzingerSwineford1939)
+semtable(med_fit, params = c("regressions", "indirect", "defined"),
+         labels = c(visual = "Visual", textual = "Textual", speed = "Speed"))
+```
+
+Without bootstrapping the confidence intervals use the delta method, and the note
+reports this. For percentile bootstrap intervals, fit the model with
+`se = "bootstrap"`; `boot_ci = "bca.simple"` the gives bias-corrected intervals:
+
+```{r, eval = FALSE}
+set.seed(1693)
+med_boot <- sem(med, data = HolzingerSwineford1939,
+                se = "bootstrap", bootstrap = 1000)
+semtable(med_boot, params = "indirect")
+```
+
+`indirect = c("ab")` names the indirect effects by hand when the automatic
+rule does not fit your model.
+
+## Mplus models
+
+Mplus output read with `MplusAutomation::readModels()` works with
+`semtable()` and `compare_fit()`, and Monte Carlo output with `sim_semtable()`.
+See `vignette("mplus", package = "semtabler")` for worked examples using the
+Mplus User's Guide output: multiple-group and categorical CFA, latent class
+analysis, class enumeration and simulation studies.
+
+## Output formats
+
+A table chunk renders itself in the output format defined by the document: an HTML
+table for HTML, a booktabs table for PDF (add `booktabs` to your LaTeX
+preamble if your template lacks it), and a flextable for Word when 'flextable'
+is installed. All other output else gets a Markdown pipe table.
+
+Use `save_semtable()` with the extension picking the format:
+
+```{r, eval = FALSE}
+tab <- semtable(Configural = configural, Metric = metric)
+save_semtable(tab, "table1.html")
+save_semtable(tab, "table1.tex")                    # table float for \input{}
+save_semtable(tab, "table1.tex", standalone = TRUE)  # compilable document
+save_semtable(tab, "table1.md")
+save_semtable(tab, "table1.docx")                   # via flextable/officer
+save_semtable(tab, "table1.csv")
+```
+
+`as_html()`, `as_latex()` and `as_markdown()` return the code as text, and
+`flextable::as_flextable(tab)` gives an editable flextable.
+
+## The data behind the tables
+
+`sem_params()` and `sem_fit_measures()` return the tidy data used to build
+the tables, read only through lavaan's exported functions:
+
+```{r}
+head(sem_params(configural))
+sem_fit_measures(cat_config)
+```
