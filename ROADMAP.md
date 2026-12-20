@@ -78,6 +78,20 @@ Priority: **P1** next release, **P2** soon after, **P3** when there is demand.
         `compare_fit()`.
   - [ ] Note in the table which pooling rule was used.
 
+### psychonetrics latent variable models (P2)
+
+- [ ] Accept `psychonetrics::lvm()` models in `semtable()` and
+      `compare_fit()`; they currently stop as an unknown model type.
+  - [ ] Read estimates, SEs and p-values from the fitted model
+        (psychonetrics' `parameters()` table, from memory: check its
+        columns on a real object) and map its matrices (lambda, beta,
+        sigma_zeta, sigma_epsilon, nu) to semtabler's parameter types.
+  - [ ] Fit block from psychonetrics' fit measures (`fit()`), and
+        multi-group models as column blocks.
+  - [ ] Difference tests for nested lvm models (psychonetrics'
+        `compare()`), and a note when a model was not run with
+        `runmodel()`.
+
 ### blavaan (Bayesian SEM) (P3)
 
 - [ ] Accept `blavaan` objects.
